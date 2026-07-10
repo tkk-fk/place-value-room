@@ -745,18 +745,40 @@
     var loose = looseSticks().filter(function(s){ return !s.dragging; });
     var n = loose.length;
     if(!n) return;
-    var span = Math.max(0, tens.w - STICK_W);
-    var step = (n > 1) ? Math.min(STICK_W * 1.2, span / (n - 1)) : 0;
-    var totalW = STICK_W + step * (n - 1);
-    var startX = tens.x + (tens.w - totalW) / 2;
-    var y = Math.round(tens.y + (tens.h - STICK_H) / 2);
+
+    // 重ならないように、本数に応じて幅をちぢめる。それでも入らなければ段を増やす
+    var natural = Math.round(BS * 0.85);
+    var minW    = Math.max(9, Math.round(BS * 0.3));
+    var gap     = Math.max(2, Math.round(BS * 0.12));
+    var rowGap  = Math.max(4, Math.round(BS * 0.2));
+
+    var rows = 1, perRow = n, w = natural;
+    for(var r = 1; r <= 4; r++){
+      perRow = Math.ceil(n / r);
+      var fit = Math.floor((tens.w - (perRow - 1) * gap) / perRow);
+      if(fit >= minW || r === 4){
+        rows = r;
+        w = Math.max(6, Math.min(natural, fit));
+        break;
+      }
+    }
+    var sh = Math.min(STICK_H, Math.floor((tens.h - (rows - 1) * rowGap) / rows));
+    var totalH = rows * sh + (rows - 1) * rowGap;
+    var startY = tens.y + (tens.h - totalH) / 2;
+
     loose.forEach(function(s, i){
+      var row = Math.floor(i / perRow);
+      var idx = i % perRow;
+      var inRow = (row === rows - 1) ? (n - perRow * (rows - 1)) : perRow;
+      var rowW = inRow * w + (inRow - 1) * gap;
+      s.el.style.width  = w + 'px';
+      s.el.style.height = sh + 'px';
       if(anim){
         s.el.classList.add('anim');
         setTimeout(function(){ s.el.classList.remove('anim'); }, 380);
       }
-      s.x = Math.round(startX + step * i);
-      s.y = y;
+      s.x = Math.round(tens.x + (tens.w - rowW) / 2 + idx * (w + gap));
+      s.y = Math.round(startY + row * (sh + rowGap));
       setPos(s);
     });
   }
@@ -973,10 +995,14 @@
     var tens = innerRect(tensRoom);
     var pad = Math.round(BS * 0.18);
     var handleH = Math.max(26, Math.round(BS * 0.6));
-    var w = Math.min(tens.w - 4, pad*2 + STICK_W * 10 * 1.1);
-    var step = (w - pad*2 - STICK_W) / 9;
+    var gap = 2;
+    var w = tens.w - 4;
+    var sw = Math.max(6, Math.min(Math.round(BS * 0.85), Math.floor((w - pad*2 - gap*9) / 10)));
+    var innerW = sw * 10 + gap * 9;
+    w = Math.min(w, innerW + pad*2);
+    var step = sw + gap;
     return {
-      pad: pad, handleH: handleH,
+      pad: pad, handleH: handleH, stickW: sw,
       w: w,
       h: handleH + pad*2 + STICK_H,
       pos: function(i, g){
@@ -1015,6 +1041,10 @@
       ? '<span class="grip">≡</span> ' + short + ' <span class="grip">≡</span>'
       : '<span class="grip">≡</span> ' + label + ' <span class="grip">≡</span>';
     g.members.forEach(function(piece, i){
+      if(kind === 'tens'){
+        piece.el.style.width  = m.stickW + 'px';
+        piece.el.style.height = STICK_H + 'px';
+      }
       var pos = m.pos(i, g);
       if(anim){
         piece.el.classList.add('anim');
